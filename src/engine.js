@@ -94,3 +94,11 @@ export function restore(raw) {
   )
   return state
 }
+
+export function clearRecords(state, all = false) {
+  for (const key of Object.keys(state.runs)) {
+    if (all || key.startsWith(state.version + ':')) delete state.runs[key]
+  }
+  if (all) state.errors = [{}, {}]
+  else state.errors[state.version] = {}
+}

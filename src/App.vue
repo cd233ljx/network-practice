@@ -9,6 +9,7 @@ import {
   isChapter,
   restore,
   initialState,
+  clearRecords,
   newRun,
   sample,
   ready,
@@ -205,8 +206,10 @@ function submit() {
       :state="state"
       :run="run"
       :wrong="wrong"
+      :warning="warning"
       @close="dialog = ''"
       @apply="settings"
+      @clear="clearRecords(state, $event)"
       @draw="draw"
       @mistakes="begin('errors', wrong, state.mode, $event)"
       @missing="jump(run.ids.findIndex((id) => !ready(run, id)))"

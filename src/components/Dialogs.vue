@@ -12,11 +12,26 @@ import {
   RadioGroupItem,
   RadioGroupIndicator,
 } from 'reka-ui'
-import { Bookmark, Minus, Plus, ArrowRight, X } from '@lucide/vue'
+import { Bookmark, Minus, Plus, ArrowRight, Trash2, X } from '@lucide/vue'
 import { versions, questions, names, ready, count } from '../engine'
 
-const props = defineProps({ type: String, state: Object, run: Object, wrong: Array })
-const emit = defineEmits(['close', 'apply', 'draw', 'mistakes', 'finish', 'missing'])
+const props = defineProps({ type: String, state: Object, run: Object, wrong: Array, warning: Boolean })
+const emit = defineEmits(['clear', 'close', 'apply', 'draw', 'mistakes', 'finish', 'missing'])
+const clearing = ref(false)
+const clearBoth = ref(false)
+const notice = ref('')
+function askClear() {
+  clearing.value = true
+  clearBoth.value = false
+  notice.value = ''
+}
+function confirmClear() {
+  emit('clear', clearBoth.value)
+  notice.value = props.warning
+    ? '本次记录已清空，浏览器未能保存更改。'
+    : (clearBoth.value ? '两个版本' : names[props.state.version]) + '的记录已清空。'
+  clearing.value = false
+}
 const title = { random: '随机抽题', settings: '练习设置', errors: '错题本', submit: '确认交卷？' }
 const amount = ref(20),
   mode = ref('each')
@@ -37,6 +52,9 @@ watch(
   () => props.type,
   (t) => {
     if (t) {
+      clearing.value = false
+      clearBoth.value = false
+      notice.value = ''
       amount.value = Math.min(props.state.amount, size.value)
       mode.value = props.state.mode
     }
@@ -56,10 +74,28 @@ function draw() {
       <DialogOverlay class="overlay" />
       <DialogContent class="modal">
         <div class="dialoghead">
-          <DialogTitle>{{ title[type] }}</DialogTitle>
+          <DialogTitle>{{ clearing ? '确认清空记录？' : title[type] }}</DialogTitle>
           <DialogClose class="square" data-act="close" aria-label="关闭"><X :size="21" /></DialogClose>
         </div>
-        <template v-if="type === 'random' || type === 'settings'">
+        <template v-if="clearing">
+          <DialogDescription class="muted"
+            >将删除本浏览器中{{
+              clearBoth ? '两个版本' : '「' + names[state.version] + '」'
+            }}的章节进度、随机练习和错题记录。此操作无法撤销，练习设置不变。</DialogDescription
+          >
+          <label class="both"
+            ><input type="checkbox" v-model="clearBoth" data-act="both" />同时清空另一个版本（{{
+              names[1 - state.version]
+            }}）</label
+          >
+          <div class="actions">
+            <button class="secondary" data-act="cancelClear" @click="clearing = false">取消</button>
+            <button class="primary danger" data-act="confirmClear" @click="confirmClear">
+              确认清空
+            </button>
+          </div>
+        </template>
+        <template v-else-if="type === 'random' || type === 'settings'">
           <template v-if="type === 'random'">
             <DialogDescription class="muted"
               >{{ names[state.version] }} · 共 {{ size }} 题，本轮不重复</DialogDescription
@@ -115,7 +151,13 @@ function draw() {
             <DialogDescription class="note muted"
               >适用于两个版本。已确认的答案会保留，新设置只影响未确认的题目。</DialogDescription
             >
-            <button class="primary wide" data-act="apply" @click="$emit('apply', mode)">保存设置</button>
+            <div class="actions">
+              <button class="secondary clear" data-act="clear" @click="askClear">
+                <Trash2 :size="15" />清空记录
+              </button>
+              <button class="primary" data-act="apply" @click="$emit('apply', mode)">保存设置</button>
+            </div>
+            <p v-if="notice" role="status" class="note muted">{{ notice }}</p>
           </template>
           <template v-else>
             <p v-if="random && !random.finished" class="note muted">
@@ -171,3 +213,28 @@ function draw() {
     </DialogPortal>
   </DialogRoot>
 </template>
+
+<style scoped>
+.both {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.both input {
+  margin: 0;
+  accent-color: var(--brand);
+  width: 16px;
+  height: 16px;
+}
+.clear {
+  color: var(--bad);
+  padding: 0 6px;
+}
+.danger {
+  background: #b43138;
+  color: white;
+}
+</style>

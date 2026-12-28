@@ -12,6 +12,7 @@ import {
   grade,
   score,
   newRun,
+  clearRecords,
   initialState,
   restore,
 } from '../src/engine.js'
@@ -100,4 +101,18 @@ test('兼容旧版 v1 进度', () => {
   state.runs['1:c0'].answers['1-2'] = ['连通性', '资源共享']
   state.errors[0]['4-17'] = true
   assert.deepEqual(restore(JSON.stringify(state)), state)
+})
+
+test('按版本清空章节、随机与重练记录，保留其他版本和偏好', () => {
+  const s = initialState()
+  s.dark = true
+  s.mode = 'end'
+  s.errors = [{ '1-9': true }, { '1-2': true }]
+  for (const v of [0, 1])
+    for (const k of ['c0', 'retry', 'random', 'errors']) s.runs[v + ':' + k] = newRun(['1-2'], 'each')
+  clearRecords(s)
+  assert.deepEqual(Object.keys(s.runs), ['0:c0', '0:retry', '0:random', '0:errors'])
+  assert.deepEqual(s.errors, [{ '1-9': true }, {}])
+  clearRecords(s, true)
+  assert.deepEqual(s, { ...initialState(), mode: 'end', dark: true })
 })
