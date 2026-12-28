@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import katex from 'katex'
 import {
   DialogRoot,
   DialogTrigger,
@@ -28,6 +29,9 @@ const points = computed(() => {
   return values.map((n, i) => ({ rtt: start + i, cwnd: +n, x: 42 + 22 * i, y: 226 - 4.5 * n }))
 })
 const line = computed(() => points.value.map((p) => p.x + ',' + p.y).join(' '))
+function vFormula(el, { value }) {
+  katex.render(value, el, { output: 'mathml', displayMode: true, strict: 'error' })
+}
 function split(text) {
   return text
     .replace(/([^\n])(?=[①-⑳])/gu, '$1\n')
@@ -44,6 +48,26 @@ function label(text) {
       <p v-for="(row, j) in split(block)" :key="j" :class="{ point: /^[①-⑳]/u.test(row) }">
         <strong v-if="label(row)">{{ label(row) }}</strong>{{ row.slice(label(row).length) }}
       </p>
+    </div>
+    <p v-else-if="block.result" class="result">{{ block.result }}</p>
+    <h4 v-else-if="block.step" class="step">{{ block.step }}</h4>
+    <p v-else-if="block.note" class="note">{{ block.note }}</p>
+    <div v-else-if="block.math" class="equations">
+      <div v-for="line in block.math" :key="line" v-formula="line"></div>
+    </div>
+    <div v-else-if="block.xor" class="division">
+      <div class="operation" v-for="([before, mask, after], n) in block.xor" :key="n">
+        <span>第 {{ n + 1 }} 步</span>
+        <div>
+          <div>{{ before }}</div>
+          <div class="divisor">
+            ⊕ {{ mask.slice(0, mask.indexOf('1'))
+            }}<strong>{{ mask.slice(mask.indexOf('1'), mask.indexOf('1') + 4) }}</strong
+            >{{ mask.slice(mask.indexOf('1') + 4) }}
+          </div>
+          <div>{{ after }}</div>
+        </div>
+      </div>
     </div>
     <figure v-else-if="block.image">
       <DialogRoot>
@@ -144,6 +168,92 @@ function label(text) {
   </template>
 </template>
 <style scoped>
+.result {
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.8;
+  margin-bottom: 16px;
+}
+.step {
+  color: var(--ink);
+  font-size: 1.04em;
+  margin: 24px 0 8px;
+  line-height: 1.6;
+}
+.note {
+  margin: 16px 0;
+  border-left: 3px solid var(--stroke);
+  padding-left: 13px;
+  font-size: 0.92em;
+  line-height: 1.8;
+}
+.equations {
+  display: grid;
+  gap: 14px;
+  overflow-x: auto;
+  padding: 15px 10px;
+  margin: 12px 0 16px;
+  border-radius: 9px;
+  background: var(--soft);
+  color: var(--ink);
+  font-size: 1.1em;
+}
+.equations > div {
+  min-width: max-content;
+}
+.division {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(238px, 100%), 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  overflow: hidden;
+  margin: 14px 0;
+}
+.operation {
+  background: var(--card);
+  padding: 14px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 12px;
+}
+.operation span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.operation > div {
+  font:
+    16px/1.65 Consolas,
+    monospace;
+  text-align: right;
+  letter-spacing: 0.12em;
+}
+.divisor {
+  border-bottom: 1px solid var(--stroke);
+  color: var(--muted);
+}
+.divisor strong {
+  background: var(--soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 680px) {
+  .equations {
+    font-size: 15px;
+  }
+  .result {
+    font-size: 15px;
+  }
+  .table-wrap:not(:has(.matrix)) :is(td, th) {
+    white-space: normal;
+    padding: 8px;
+    font-size: 13px;
+    min-width: 4.5em;
+  }
+}
+
 .para {
   margin: 0 0 13px;
   line-height: 1.9;

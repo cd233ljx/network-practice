@@ -1,4 +1,5 @@
 import test from 'node:test'
+import katex from 'katex'
 import assert from 'node:assert/strict'
 import {
   books,
@@ -191,4 +192,34 @@ test('阅读进度可以续读，清空记录时练习与阅读互不影响', ()
   clearRecords(state, true)
   assert.deepEqual(Object.keys(state.runs), ['2:c0', '2:random', '3:c0', '3:random'])
   assert.deepEqual(state.errors, [{}, {}])
+})
+
+test('计算题分步解答、公式、表格和 CRC 异或过程完整', () => {
+  for (const id of versions[3]) {
+    const { answer } = cards[id]
+    assert.ok(answer[0].result, id)
+    assert.ok(
+      answer.some((b) => b.step),
+      id,
+    )
+    for (const b of answer) {
+      if (b.table)
+        assert.ok(
+          b.table.every((row) => row.length === b.table[0].length),
+          id,
+        )
+      for (const formula of b.math || []) {
+        assert.match(katex.renderToString(formula, { output: 'mathml', strict: 'error' }), /<math /, id)
+      }
+    }
+  }
+  let current = '101110000'
+  for (const [before, mask, after] of cards['T3-02'].answer.find((b) => b.xor).xor) {
+    assert.equal(before, current)
+    assert.equal(mask.indexOf('1'), before.indexOf('1'))
+    assert.match(mask, /^0*10010*$/)
+    current = (parseInt(before, 2) ^ parseInt(mask, 2)).toString(2).padStart(9, '0')
+    assert.equal(after, current)
+  }
+  assert.equal(current, '000000011')
 })

@@ -1,6 +1,6 @@
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
-import { ChevronLeft, ChevronRight, Eye, EyeOff, Check, ArrowUp } from '@lucide/vue'
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Check } from '@lucide/vue'
 import { cards, count, pct } from '../engine'
 import ReviewBlocks from './ReviewBlocks.vue'
 import ProgressBar from './ProgressBar.vue'
@@ -85,14 +85,17 @@ onUnmounted(() => window.removeEventListener('keydown', key))
         </div>
         <div v-if="visible" class="answer-body" v-reveal>
           <ReviewBlocks :item="item" :blocks="item.answer" />
-          <p class="ref" v-if="item.number === 'T5-17'">
-            快恢复规则参见
-            <a
-              href="https://www.rfc-editor.org/rfc/rfc5681.html#section-3.2"
-              target="_blank"
-              rel="noopener noreferrer"
-              >RFC 5681 §3.2</a
-            >。
+          <p class="ref" v-if="item.slides">
+            课件对应内容 · {{ item.slides }}
+            <template v-if="item.number === 'T5-17'">
+              ·
+              <a
+                href="https://www.rfc-editor.org/rfc/rfc5681.html#section-3.2"
+                target="_blank"
+                rel="noopener noreferrer"
+                >RFC 5681 §3.2</a
+              >
+            </template>
           </p>
         </div>
       </div>
