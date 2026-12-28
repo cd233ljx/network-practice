@@ -1,0 +1,28 @@
+{
+  "name": "network-practice",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@lucide/vue": "1.96.0",
+    "motion": "12.43.0",
+    "reka-ui": "2.13.1",
+    "vue": "3.5.48"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.1.2",
+    "prettier": "3.10.3",
+    "rollup": "4.71.1",
+    "vite": "8.4.6",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}

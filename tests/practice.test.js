@@ -1,0 +1,103 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  books,
+  questions,
+  versions,
+  sample,
+  choose,
+  correct,
+  ready,
+  finish,
+  grade,
+  score,
+  newRun,
+  initialState,
+  restore,
+} from '../src/engine.js'
+
+test('两个版本各章题量、题号和筛选范围一致', () => {
+  assert.deepEqual(
+    books.map((chaps) => chaps.map((c) => c.ids.length)),
+    [
+      [19, 18, 29, 35, 34, 30],
+      [20, 19, 23, 29, 33, 13],
+    ],
+  )
+  assert.equal(Object.keys(questions).length, 165)
+  for (const ids of versions) assert.equal(new Set(ids).size, ids.length)
+  assert.deepEqual(new Set(versions[0]), new Set(Object.keys(questions)))
+  assert.deepEqual(
+    new Set(versions[1]),
+    new Set(versions[0].filter((id) => !questions[id].sec.startsWith('*'))),
+  )
+  assert.equal(versions[1][0], '1-2')
+})
+test('逐题检查备选答案、选项编号及两版交卷分数', () => {
+  for (const ids of versions) {
+    const r = newRun(ids, 'end')
+    for (const id of ids) {
+      const q = questions[id]
+      assert.ok(q.text && q.ans && q.sec)
+      assert.equal(ready(r, id), false)
+      if (q.kind === '填空题') {
+        assert.equal(q.blanks.length, q.text.split('（　）').length - 1)
+        r.answers[id] = q.blanks.map((keys) => keys.at(-1).toLowerCase())
+      } else if (q.kind === '判断题') {
+        assert.ok(['对', '错'].includes(q.ans))
+        choose(r, id, q.ans)
+      } else {
+        assert.equal(q.kind === '多选题', q.ans.length > 1)
+        for (const code of [...q.ans].reverse()) {
+          assert.ok(q.options[code.charCodeAt(0) - 65])
+          choose(r, id, code)
+        }
+      }
+      assert.equal(correct(r, id), true, id)
+    }
+    const wrong = {}
+    assert.deepEqual(r.checked, {})
+    finish(r, wrong)
+    assert.equal(score(r), ids.length)
+    assert.deepEqual(wrong, {})
+  }
+})
+test('确认后锁定作答，漏答进入错题本，重练移除错题', () => {
+  const ids = ['1-9', '1-16', '1-1'],
+    wrong = {}
+  const r = newRun(ids, 'each')
+  choose(r, ids[0], '错')
+  grade(r, ids[0], wrong)
+  choose(r, ids[0], '对')
+  assert.equal(r.answers[ids[0]], '错')
+  choose(r, ids[1], 'B')
+  assert.equal(correct(r, ids[1]), false)
+  r.answers[ids[2]] = ['电路', '分组']
+  assert.equal(ready(r, ids[2]), false)
+  finish(r, wrong)
+  assert.deepEqual(Object.keys(wrong), ids.slice(1))
+  const repeat = newRun(ids.slice(1), 'each')
+  choose(repeat, ids[1], 'B')
+  choose(repeat, ids[1], 'D')
+  grade(repeat, ids[1], wrong)
+  assert.deepEqual(Object.keys(wrong), ['1-1'])
+})
+test('抽题只从所选版本取样，不改变原顺序', () => {
+  for (const ids of versions) {
+    const before = [...ids]
+    for (const n of [1, 17, ids.length]) {
+      const used = sample(ids, n)
+      assert.equal(new Set(used).size, n)
+      assert.ok(used.every((id) => ids.includes(id)))
+    }
+    for (const n of [-1, 0, 1.5, ids.length + 1]) assert.throws(() => sample(ids, n), RangeError)
+    assert.deepEqual(ids, before)
+  }
+})
+test('兼容旧版 v1 进度', () => {
+  const state = initialState()
+  state.runs['1:c0'] = newRun(books[1][0].ids, 'each', 4)
+  state.runs['1:c0'].answers['1-2'] = ['连通性', '资源共享']
+  state.errors[0]['4-17'] = true
+  assert.deepEqual(restore(JSON.stringify(state)), state)
+})
