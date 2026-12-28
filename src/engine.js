@@ -1,7 +1,11 @@
 import bank from './bank.json' with { type: 'json' }
+import review from './review.json' with { type: 'json' }
 
-export const { questions, books } = bank
-export const names = ['原版', '复习目录版']
+export const questions = bank.questions
+export const cards = review.items
+export const books = [...bank.books, ...review.books]
+export const isReview = (version) => version >= bank.books.length
+export const names = ['学习通原版', '复习目录版', '名词解释与简答题', '计算题重点']
 export const versions = books.map((chaps) => chaps.flatMap((c) => c.ids))
 export const normalize = (value) =>
   String(value ?? '')
@@ -39,7 +43,11 @@ export function correct(run, id) {
     (q.blanks.length ? q.blanks.every((_, i) => correctBlank(run, id, i)) : run.answers[id] === q.ans)
   )
 }
+export function newReading(ids) {
+  return { ids: [...ids], at: 0, seen: { [ids[0]]: true } }
+}
 export function count(run) {
+  if (run?.seen) return run.ids.filter((id) => run.seen[id]).length
   return run ? run.ids.filter((id) => ready(run, id)).length : 0
 }
 export function score(run) {
@@ -72,20 +80,21 @@ export function restore(raw) {
   const saved = JSON.parse(raw || 'null')
   if (
     !saved ||
-    ![0, 1].includes(saved.version) ||
+    !Number.isInteger(saved.version) ||
+    !books[saved.version] ||
     !Array.isArray(saved.errors) ||
     saved.errors.length !== 2
   )
     return initialState()
   const state = { ...initialState(), ...saved }
   for (const [k, r] of Object.entries(state.runs)) {
-    const validIds = versions[Number(k.split(':')[0])]
+    const v = Number(k.split(':')[0])
+    const validIds = versions[v]
     if (
       !r?.ids?.length ||
       !r.ids.every((id) => validIds?.includes(id)) ||
       !r.ids[r.at] ||
-      !r.answers ||
-      !r.checked
+      (isReview(v) ? !r.seen || typeof r.seen !== 'object' : !r.answers || !r.checked)
     )
       delete state.runs[k]
   }
@@ -97,8 +106,10 @@ export function restore(raw) {
 
 export function clearRecords(state, all = false) {
   for (const key of Object.keys(state.runs)) {
-    if (all || key.startsWith(state.version + ':')) delete state.runs[key]
+    const v = Number(key.split(':')[0])
+    if (v === state.version || (all && isReview(v) === isReview(state.version))) delete state.runs[key]
   }
+  if (isReview(state.version)) return
   if (all) state.errors = [{}, {}]
   else state.errors[state.version] = {}
 }

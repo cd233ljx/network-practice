@@ -1,12 +1,14 @@
 <script setup>
 import { ref, reactive, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { ConfigProvider } from 'reka-ui'
-import { BookOpen, ArrowLeft, Bookmark, SlidersHorizontal, Moon, Sun } from '@lucide/vue'
+import { BookOpen, ArrowLeft, Trash2, Bookmark, SlidersHorizontal, Moon, Sun } from '@lucide/vue'
 import {
   books,
   versions,
   names,
   isChapter,
+  isReview,
+  newReading,
   restore,
   initialState,
   clearRecords,
@@ -20,6 +22,7 @@ import {
 } from './engine'
 import Home from './components/Home.vue'
 import Practice from './components/Practice.vue'
+import Reader from './components/Reader.vue'
 import Results from './components/Results.vue'
 import Dialogs from './components/Dialogs.vue'
 
@@ -57,17 +60,19 @@ const active = ref(''),
   screen = ref('home'),
   dialog = ref('')
 const home = computed(() => screen.value === 'home')
+const reading = computed(() => isReview(state.version))
 const slot = (k) => state.version + ':' + k
 const run = computed(() => state.runs[slot(active.value)])
 const current = computed(() => run.value.ids[run.value.at])
 const errors = computed(() => state.errors[state.version])
-const wrong = computed(() => Object.keys(errors.value).reverse())
+const wrong = computed(() => Object.keys(errors.value || {}).reverse())
 const title = computed(() => {
   const k = active.value
   if (isChapter(k)) {
     const index = +k.slice(1)
     return '第 ' + (index + 1) + ' 章 · ' + books[state.version][index].name
   }
+  if (reading.value) return '随机复习'
   return { random: '随机抽题', errors: '错题重练', retry: '本轮错题重练' }[k]
 })
 function show(name) {
@@ -85,19 +90,24 @@ function goHome() {
 }
 onMounted(() => window.addEventListener('popstate', returnHome))
 onUnmounted(() => window.removeEventListener('popstate', returnHome))
+function clearData(all) {
+  clearRecords(state, all)
+  if (reading.value) dialog.value = ''
+}
 function settings(mode) {
   state.mode = mode
-  for (const r of Object.values(state.runs)) if (!r.finished) r.mode = mode
+  for (const r of Object.values(state.runs)) if (!r.finished && !r.seen) r.mode = mode
   dialog.value = ''
 }
 function resume(k) {
   if (!state.runs[slot(k)]) return begin(k, books[state.version][+k.slice(1)].ids)
   if (home.value) history.pushState({ study: true }, '')
   active.value = k
+  if (reading.value) return show('read')
   show(run.value.finished ? 'result' : 'quiz')
 }
 function begin(k, ids, mode = state.mode, at = 0) {
-  state.runs[slot(k)] = newRun(ids, mode, at)
+  state.runs[slot(k)] = reading.value ? newReading(ids) : newRun(ids, mode, at)
   resume(k)
 }
 function draw(n, mode) {
@@ -120,7 +130,10 @@ function redo() {
 function jump(i) {
   if (i < 0 || i >= run.value.ids.length) return
   run.value.at = i
-  show('quiz')
+  if (reading.value) {
+    run.value.seen[run.value.ids[i]] = true
+    show('read')
+  } else show('quiz')
 }
 function fill(i, value) {
   const r = run.value,
@@ -145,11 +158,14 @@ function submit() {
       <div class="wrap bar">
         <button class="brand" data-act="home" @click="goHome">
           <component :is="home ? BookOpen : ArrowLeft" :size="21" />{{
-            home ? '计算机网络' : '章节练习'
+            home ? '计算机网络' : reading ? '章节复习' : '章节练习'
           }}
         </button>
         <nav>
-          <template v-if="home">
+          <button v-if="home && reading" data-act="reviewReset" @click="dialog = 'reviewReset'">
+            <Trash2 :size="17" />清空记录
+          </button>
+          <template v-else-if="home">
             <button data-act="errors" @click="dialog = 'errors'">
               <Bookmark :size="18" />错题本<b v-if="wrong.length" class="badge">{{ wrong.length }}</b>
             </button>
@@ -178,6 +194,16 @@ function submit() {
         @version="state.version = $event"
         @open="dialog = $event"
         @resume="resume"
+      />
+      <Reader
+        v-else-if="screen === 'read'"
+        :key="active"
+        :run="run"
+        :title="title"
+        :has-next="isChapter(active) && +active.slice(1) + 1 < books[state.version].length"
+        @next-chapter="resume('c' + (+active.slice(1) + 1))"
+        @home="goHome"
+        @jump="jump"
       />
       <Practice
         v-else-if="screen === 'quiz'"
@@ -209,7 +235,7 @@ function submit() {
       :warning="warning"
       @close="dialog = ''"
       @apply="settings"
-      @clear="clearRecords(state, $event)"
+      @clear="clearData"
       @draw="draw"
       @mistakes="begin('errors', wrong, state.mode, $event)"
       @missing="jump(run.ids.findIndex((id) => !ready(run, id)))"

@@ -13,7 +13,7 @@ import {
   RadioGroupIndicator,
 } from 'reka-ui'
 import { Bookmark, Minus, Plus, ArrowRight, Trash2, X } from '@lucide/vue'
-import { versions, questions, names, ready, count } from '../engine'
+import { versions, questions, names, isReview, ready, count } from '../engine'
 
 const props = defineProps({ type: String, state: Object, run: Object, wrong: Array, warning: Boolean })
 const emit = defineEmits(['clear', 'close', 'apply', 'draw', 'mistakes', 'finish', 'missing'])
@@ -35,6 +35,7 @@ function confirmClear() {
 const title = { random: '随机抽题', settings: '练习设置', errors: '错题本', submit: '确认交卷？' }
 const amount = ref(20),
   mode = ref('each')
+const reading = computed(() => isReview(props.state.version))
 const size = computed(() => versions[props.state.version].length)
 const valid = computed(
   () => Number.isInteger(amount.value) && amount.value > 0 && amount.value <= size.value,
@@ -52,7 +53,7 @@ watch(
   () => props.type,
   (t) => {
     if (t) {
-      clearing.value = false
+      clearing.value = t === 'reviewReset'
       clearBoth.value = false
       notice.value = ''
       amount.value = Math.min(props.state.amount, size.value)
@@ -74,22 +75,35 @@ function draw() {
       <DialogOverlay class="overlay" />
       <DialogContent class="modal">
         <div class="dialoghead">
-          <DialogTitle>{{ clearing ? '确认清空记录？' : title[type] }}</DialogTitle>
+          <DialogTitle>{{
+            clearing ? '确认清空记录？' : reading ? '随机复习' : title[type]
+          }}</DialogTitle>
           <DialogClose class="square" data-act="close" aria-label="关闭"><X :size="21" /></DialogClose>
         </div>
         <template v-if="clearing">
-          <DialogDescription class="muted"
+          <DialogDescription v-if="reading" class="muted"
+            >将清空本浏览器中{{
+              clearBoth ? '两个复习分类' : '「' + names[state.version] + '」'
+            }}的阅读进度和随机复习记录。不会影响学习通练习和错题本，操作无法撤销。</DialogDescription
+          >
+          <DialogDescription v-else class="muted"
             >将删除本浏览器中{{
               clearBoth ? '两个版本' : '「' + names[state.version] + '」'
             }}的章节进度、随机练习和错题记录。此操作无法撤销，练习设置不变。</DialogDescription
           >
           <label class="both"
-            ><input type="checkbox" v-model="clearBoth" data-act="both" />同时清空另一个版本（{{
-              names[1 - state.version]
-            }}）</label
+            ><input type="checkbox" v-model="clearBoth" data-act="both" />同时清空另一个{{
+              reading ? '复习分类' : '版本'
+            }}（{{ names[(reading ? 5 : 1) - state.version] }}）</label
           >
           <div class="actions">
-            <button class="secondary" data-act="cancelClear" @click="clearing = false">取消</button>
+            <button
+              class="secondary"
+              data-act="cancelClear"
+              @click="reading ? $emit('close') : (clearing = false)"
+            >
+              取消
+            </button>
             <button class="primary danger" data-act="confirmClear" @click="confirmClear">
               确认清空
             </button>
@@ -119,7 +133,10 @@ function draw() {
             </div>
             <div class="presets">
               <button
-                v-for="n in [10, 20, 30, 50, size]"
+                v-for="n in [
+                  ...(size < 20 ? [3, 5, 8, 10] : [10, 20, 30, 50]).filter((n) => n < size),
+                  size,
+                ]"
                 :key="n"
                 data-act="preset"
                 :data-n="n"
@@ -131,22 +148,24 @@ function draw() {
             </div>
             <div id="hint" role="status">{{ valid ? '' : '请输入 1 到 ' + size + ' 之间的整数' }}</div>
           </template>
-          <h3>什么时候显示答案？</h3>
-          <RadioGroupRoot class="modes" v-model="mode" aria-label="显示答案的时机">
-            <RadioGroupItem
-              class="mode"
-              v-for="item in controls"
-              :key="item.key"
-              :value="item.key"
-              :data-mode="item.key"
-            >
-              <span class="radio"><RadioGroupIndicator /></span>
-              <span
-                ><b>{{ item.label }}</b
-                ><small>{{ item.note }}</small></span
+          <template v-if="!reading"
+            ><h3>什么时候显示答案？</h3>
+            <RadioGroupRoot class="modes" v-model="mode" aria-label="显示答案的时机">
+              <RadioGroupItem
+                class="mode"
+                v-for="item in controls"
+                :key="item.key"
+                :value="item.key"
+                :data-mode="item.key"
               >
-            </RadioGroupItem>
-          </RadioGroupRoot>
+                <span class="radio"><RadioGroupIndicator /></span>
+                <span
+                  ><b>{{ item.label }}</b
+                  ><small>{{ item.note }}</small></span
+                >
+              </RadioGroupItem>
+            </RadioGroupRoot></template
+          >
           <template v-if="type === 'settings'">
             <DialogDescription class="note muted"
               >适用于两个版本。已确认的答案会保留，新设置只影响未确认的题目。</DialogDescription
@@ -161,10 +180,10 @@ function draw() {
           </template>
           <template v-else>
             <p v-if="random && !random.finished" class="note muted">
-              开始新一轮会替换上次未完成的随机练习。
+              开始新一轮会替换上次的随机{{ reading ? '复习' : '练习' }}记录。
             </p>
             <button class="primary wide" data-act="draw" :disabled="!valid" @click="draw">
-              开始练习 <ArrowRight :size="18" />
+              {{ reading ? '开始复习' : '开始练习' }} <ArrowRight :size="18" />
             </button>
           </template>
         </template>
