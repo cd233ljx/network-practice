@@ -1114,3 +1114,35 @@ svg.lucide {
     transition: none;
   }
 }
+
+nav .repo {
+  display: grid;
+  place-items: center;
+}
+:root[data-theme='night'] .repo img {
+  filter: invert(1);
+}
+@media (max-width: 375px) {
+  nav {
+    gap: 6px;
+  }
+  nav .square {
+    margin-inline: 0;
+    width: 25px;
+  }
+  nav .repo img {
+    width: 17px;
+  }
+  nav button {
+    gap: 3px;
+  }
+}
+@media (max-width: 345px) {
+  .brand {
+    gap: 3px;
+  }
+  nav [data-act='settings'] svg,
+  nav [data-act='errors'] svg {
+    display: none;
+  }
+}

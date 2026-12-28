@@ -20,12 +20,15 @@ import {
   grade,
   finish,
 } from './engine'
+import githubIcon from '@primer/octicons/build/svg/mark-github-24.svg'
+import Comments from './components/Comments.vue'
 import Home from './components/Home.vue'
 import Practice from './components/Practice.vue'
 import Reader from './components/Reader.vue'
 import Results from './components/Results.vue'
 import Dialogs from './components/Dialogs.vue'
 
+const repo = 'cd233ljx/network-practice'
 const storageKey =
   'net-study.local.v1' +
   (location.protocol === 'file:' ? '' : ':' + location.pathname.replace(/index\.html$/, ''))
@@ -183,6 +186,15 @@ function submit() {
           >
             <component :is="state.dark ? Sun : Moon" :size="19" />
           </button>
+          <a
+            class="square repo"
+            :href="'https://github.com/' + repo"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="打开 GitHub 仓库"
+            title="GitHub 仓库"
+            ><img :src="githubIcon" alt="" width="20" height="20"
+          /></a>
         </nav>
       </div>
     </header>
@@ -226,6 +238,7 @@ function submit() {
         @redo="redo"
         @restart="restart"
       />
+      <Comments v-show="home" :repo="repo" :dark="state.dark" />
     </main>
     <Dialogs
       :type="dialog"
