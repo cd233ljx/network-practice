@@ -12,6 +12,7 @@ import {
   sample,
   choose,
   correct,
+  blankMatches,
   ready,
   finish,
   grade,
@@ -222,4 +223,52 @@ test('计算题分步解答、公式、表格和 CRC 异或过程完整', () => 
     assert.equal(after, current)
   }
   assert.equal(current, '000000011')
+})
+
+test('并列填空允许换序，选项组互斥，重复答案和漏答不能得分', () => {
+  const ids = Object.keys(questions).filter((id) => questions[id].unordered)
+  assert.deepEqual(ids, ['1-1', '1-2', '1-4', '2-4', '3-3', '3-4', '6-15'])
+  const run = newRun(ids, 'each')
+  for (const id of ids) {
+    const groups = questions[id].blanks
+    const keys = groups.flat().map((s) => s.toLowerCase().normalize('NFKC').trim())
+    assert.equal(new Set(keys).size, keys.length)
+    run.answers[id] = groups.map((g) => g.at(-1)).reverse()
+    assert.ok(correct(run, id), id)
+  }
+  run.answers['1-1'] = ['电路', '报文', '分组']
+  assert.deepEqual(blankMatches(run, '1-1'), [true, true, true])
+  assert.equal(score(run), 7)
+  run.answers['1-1'] = ['报文', '电路', '电路']
+  assert.deepEqual(blankMatches(run, '1-1'), [true, true, false])
+  run.answers['3-3'] = ['字符', '字节']
+  assert.equal(correct(run, '3-3'), false)
+  run.answers['3-3'] = ['０ 比特', ' 字符']
+  assert.equal(correct(run, '3-3'), true)
+  run.answers['1-2'] = ['', '连通性']
+  assert.deepEqual(blankMatches(run, '1-2'), [false, true])
+  const mistakes = {}
+  finish(run, mistakes)
+  assert.deepEqual(mistakes, { '1-1': true, '1-2': true })
+  for (const [id, q] of Object.entries(questions)) {
+    if (q.unordered || q.blanks.length < 2) continue
+    const ordered = newRun([id], 'end')
+    ordered.answers[id] = q.blanks.map((g) => g[0]).reverse()
+    assert.equal(correct(ordered, id), false, id)
+  }
+})
+
+test('恢复时纠正旧版换序误判，保留真实错题及其他版本记录', () => {
+  const s = initialState()
+  const r = newRun(['1-1'], 'each')
+  r.answers['1-1'] = ['电路', '报文', '分组']
+  r.checked['1-1'] = true
+  s.runs['0:c0'] = r
+  s.errors[0] = { '1-1': true, '1-2': true }
+  s.errors[1] = { '1-2': true }
+  const saved = restore(JSON.stringify(s))
+  assert.deepEqual(saved.errors, [{ '1-2': true }, { '1-2': true }])
+  assert.deepEqual(saved.runs, s.runs)
+  s.runs['0:random'] = { ...r, answers: { '1-1': ['电路', '报文', '报文'] } }
+  assert.deepEqual(restore(JSON.stringify(s)).errors, s.errors)
 })

@@ -33,14 +33,26 @@ export function ready(run, id) {
     q = questions[id]
   return q.blanks.length ? q.blanks.every((_, i) => normalize(a?.[i])) : !!a
 }
-export function correctBlank(run, id, i) {
-  return questions[id].blanks[i].some((s) => normalize(s) === normalize(run.answers[id]?.[i]))
+export function blankMatches(run, id, unordered = questions[id].unordered) {
+  const { blanks } = questions[id]
+  const remaining = unordered ? [...blanks] : null
+  return blanks.map((keys, i) => {
+    const value = normalize(run.answers[id]?.[i])
+    if (!value) return false
+    const matches = (group) => group.some((key) => normalize(key) === value)
+    if (!unordered) return matches(keys)
+    // 同一组的备选答案只占一个名额，例如“字节”和“字符”。
+    const index = remaining.findIndex(matches)
+    if (index < 0) return false
+    remaining.splice(index, 1)
+    return true
+  })
 }
 export function correct(run, id) {
   const q = questions[id]
   return (
     ready(run, id) &&
-    (q.blanks.length ? q.blanks.every((_, i) => correctBlank(run, id, i)) : run.answers[id] === q.ans)
+    (q.blanks.length ? blankMatches(run, id).every(Boolean) : run.answers[id] === q.ans)
   )
 }
 export function newReading(ids) {
@@ -101,6 +113,21 @@ export function restore(raw) {
   state.errors = state.errors.map((items, v) =>
     Object.fromEntries(Object.entries(items || {}).filter(([id]) => versions[v].includes(id))),
   )
+  // 旧记录没有判题时间。仅在留存的已判答案都因换序被误判时移出错题本。
+  state.errors.forEach((mistakes, v) => {
+    for (const id of Object.keys(mistakes)) {
+      const q = questions[id]
+      if (!q.unordered) continue
+      const attempts = Object.entries(state.runs)
+        .filter(([key, r]) => key.startsWith(v + ':') && r.ids.includes(id) && r.checked[id])
+        .map(([, r]) => r)
+      if (
+        attempts.length &&
+        attempts.every((r) => correct(r, id) && blankMatches(r, id, false).includes(false))
+      )
+        delete mistakes[id]
+    }
+  })
   return state
 }
 

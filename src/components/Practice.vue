@@ -1,7 +1,7 @@
 <script setup>
 import { computed, ref, nextTick, watch, onMounted, onUnmounted } from 'vue'
 import { ChevronLeft, ChevronRight, Check, X } from '@lucide/vue'
-import { questions, count, correct, correctBlank, ready, pct, modeText } from '../engine'
+import { questions, count, correct, blankMatches, ready, pct, modeText } from '../engine'
 import ProgressBar from './ProgressBar.vue'
 
 const props = defineProps({ run: Object, title: String, dialogOpen: Boolean })
@@ -14,6 +14,7 @@ const needsCheck = computed(() => !locked.value && props.run.mode === 'each')
 const last = computed(() => props.run.at === props.run.ids.length - 1)
 const filled = computed(() => count(props.run))
 const ok = computed(() => correct(props.run, id.value))
+const matches = computed(() => blankMatches(props.run, id.value))
 const binary = computed(() => q.value.kind === '判断题')
 const options = computed(() =>
   (binary.value ? ['对', '错'] : q.value.options).map((text, i) => {
@@ -111,8 +112,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   <div class="workspace">
     <section class="paper" ref="paper">
       <div class="paperhead">
-        <span class="kind">{{ q.kind }}</span
-        ><span>原题 {{ id }}</span
+        <span class="kind">{{ q.kind }}</span><span>原题 {{ id }}</span
+        ><span v-if="q.unordered">顺序不限</span
         ><b
           >{{ run.at + 1 }} <em>/ {{ run.ids.length }}</em></b
         >
@@ -127,7 +128,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
           <label v-for="(_, i) in q.blanks" :key="i">
             <span>第 {{ i + 1 }} 空</span>
             <input
-              :class="locked ? (correctBlank(run, id, i) ? 'ok' : 'bad') : ''"
+              :class="locked ? (matches[i] ? 'ok' : 'bad') : ''"
               :data-fill="i"
               autocomplete="off"
               maxlength="256"
